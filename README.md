@@ -2,7 +2,7 @@
 
 Jogo de sobrevivência e extração em 3D nos bairros reais de Campo Grande, MS.
 
-Você acorda na entrada de um bairro tomado por zumbis, acha o que puder e tenta chegar vivo à saída, na outra ponta. Quem sai leva o que carrega para o próximo bairro; quem cai perde tudo. Sair vivo de um bairro em cada uma das 7 regiões fecha o jogo.
+Você acorda na entrada de um bairro tomado por zumbis, acha o que puder e tenta chegar vivo à saída, na outra ponta. Quem sai leva o que carrega e pode guardar no esconderijo; quem cai perde tudo o que carregava. Sair vivo de um bairro em cada uma das 7 regiões fecha o jogo.
 
 **Jogar:** https://malgany.github.io/bairro-game/ (Chrome ou Edge atualizado, no computador)
 
