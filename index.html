@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>R.M.A.P.</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14181a; overflow: hidden; }
+  #jogo { display: block; outline: none; }
+  #capa { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #eeece2; font: 600 20px system-ui, sans-serif; padding: 24px; background: #14181a; z-index: 1; }
+  #capa.sai { pointer-events: none; animation: sai .3s forwards; }
+  @keyframes sai { to { opacity: 0; visibility: hidden; } }
+  #capa i { display: block; width: 150px; height: 6px; margin: 18px auto 0; background: #2a3134; overflow: hidden; transform: skewX(-18deg); }
+  #capa i::after { content: ''; display: block; width: 40%; height: 100%; background: #f5bd38; animation: vai 1.1s ease-in-out infinite alternate; }
+  #capa button { display: block; margin: 22px auto 0; padding: 11px 26px; border: 0; background: #f5bd38; color: #14181a; font: inherit; font-size: 17px; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  #capa button:hover, #capa button:focus-visible { background: #ffd977; }
+  @keyframes vai { from { transform: translateX(0); } to { transform: translateX(150%); } }
+</style>
+<canvas id="jogo"></canvas>
+<div id="capa"><div id="carregando">Carregando o bairro…<i></i></div></div>
+<script type="module">
+  const aviso = (t) => { const e = document.getElementById('carregando'); if (e) e.textContent = t; };
+  const gpu = navigator.gpu && await navigator.gpu.requestAdapter();
+  if (!gpu) {
+    aviso('Este navegador não oferece WebGPU, necessário para o jogo. Tente o Chrome ou o Edge atualizado.');
+  } else {
+    performance.mark('inicio');
+    const { default: iniciar } = await import('./bairro-game.js');
+    try { await iniciar(); } catch (e) {
+      // o winit usa uma exceção para entregar o controle ao navegador
+      if (!String(e).includes('Using exceptions for control flow')) { aviso('O jogo não abriu: ' + e); throw e; }
+    }
+  }
+// Ctrl agacha no jogo, e Ctrl com W fecha a aba: enquanto o mouse está preso no jogo, o navegador pergunta antes
+addEventListener('beforeunload', e => { if (document.pointerLockElement) { e.preventDefault(); e.returnValue = ''; } });
+</script>
+</html>
