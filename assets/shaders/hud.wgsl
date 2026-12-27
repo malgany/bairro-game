@@ -1,4 +1,4 @@
-// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu.
+// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
@@ -190,6 +190,26 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         o = vec4(o.rgb + trama * dentro * vec3(0.010, 0.012, 0.014), o.a);
         let fio = smoothstep(5. * k - 0.7, 5. * k + 0.7, dd) * (1. - smoothstep(9. * k - 0.7, 9. * k + 0.7, dd));
         return por_cima(o, d.cor.rgb, fio);
+    }
+    if tipo == 8 {
+        // luneta: preto em volta de um círculo, com a beira do vidro escurecida, fios finos no meio e grossos na beira, e um ponto vermelho. p.y: quanto ela já chegou ao olho
+        let c = (q - tam * 0.5) / u;
+        let r = length(c);
+        let raio = 0.44;
+        let px = 1. / u;
+        var o = vec4(preto, smoothstep(raio - px * 1.5, raio + px * 1.5, r));
+        o = por_cima(o, preto, smoothstep(raio * 0.70, raio, r) * 0.60);
+        let fio = min(abs(c.x), abs(c.y));
+        let longe = max(abs(c.x), abs(c.y));
+        let dentro = step(r, raio);
+        let fino = (1. - smoothstep(px * 0.6, px * 1.6, fio)) * step(0.012, longe) * dentro;
+        let grosso = (1. - smoothstep(px * 2.4, px * 3.6, fio)) * step(0.19, longe) * dentro;
+        // traços de distância no fio de baixo
+        let passo = abs(fract(c.y / 0.035 + 0.5) - 0.5) * 0.035;
+        let traco = (1. - smoothstep(px * 0.6, px * 1.6, passo)) * step(abs(c.x), 0.012) * step(0.02, c.y) * step(c.y, 0.16);
+        o = por_cima(o, preto, max(max(fino, traco) * 0.88, grosso));
+        o = por_cima(o, vec3(0.85, 0.05, 0.03), 1. - smoothstep(px * 1.5, px * 2.7, r));
+        return vec4(o.rgb, o.a * d.p.y);
     }
     // vinheta: cansaço escurece, pouca vida avermelha
     let c = (in.uv * 2. - 1.) * vec2(1., 0.92);
