@@ -451,6 +451,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let h = normalize(ver + vista::lights.directional_lights[0].direction_to_light.xyz);
         brilho = smoothstep(0.80, 0.84, dot(nor, h)) * 0.13 + smoothstep(0.35, 0.40, nor.y) * 0.05;
     } else if k == 24 { return vec4(c, 1. - par.fora); }
+    else if k == 30 && uv.y > 2. { // fumaça do sinalizador: clara do lado do sol, rala na beirada, com manchas que passam
+        let meio = max(dot(nor, ver), 0.);
+        let n = ruido(vec2(p.x + p.z * 0.6, p.y * 0.9 - vista::globals.time * 1.1) * 1.3);
+        let claro = smoothstep(-0.10, 0.10, dot(nor, astro) + (n - 0.5) * 0.9);
+        return vec4(c * mix(0.66, 1.08, claro), smoothstep(0.02, 0.62, meio + (n - 0.5) * 0.35) * 0.50);
+    }
     else if k == 30 { // lente e clarão de poste: uv.x é a vez de acender e uv.y diz qual dos dois
         let meio = max(dot(nor, ver), 0.); // 1 no meio da bola do clarão, 0 na beirada
         let cl = mix(lin(1., 0.95, 0.76), mix(lin(1., 0.58, 0.18), lin(1., 0.90, 0.60), meio * meio * meio), uv.y);

@@ -1,7 +1,7 @@
 // Mapa do canto (redondo) e mapa grande da tecla M (retangular).
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
-struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 2>,
+struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 3>,
     olhos: array<vec4<f32>, 3>, zumbis: array<vec4<f32>, 12>, alcances: array<vec4<f32>, 3>, vistos: array<vec4<u32>, 96> }
 @group(0) @binding(1) var<uniform> globais: Globals;
 @group(1) @binding(0) var<uniform> d: Dados;
@@ -124,8 +124,8 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         cor = mix(cor, tom, (1. - smoothstep(px * 0.7, px * 1.9, abs(ate - frente))) * vive * 0.70);
     } }
 
-    // onde ele acordou (anel claro) e a saída (disco verde que pulsa). O que está fora da vista fica preso na beira e dá o rumo
-    for (var i = 0; i < 2; i++) {
+    // onde ele acordou (anel claro) e as duas saídas (disco verde que pulsa). O que está fora da vista fica preso na beira e dá o rumo
+    for (var i = 0; i < 3; i++) {
         let mk = d.marcas[i];
         if mk.z <= 0. { continue; }
         var pm = gira(mk.xy - d.centro, d.giro) / m;
