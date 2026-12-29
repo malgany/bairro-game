@@ -1,4 +1,4 @@
-// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca.
+// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
@@ -220,6 +220,28 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         let px = 2. / u;
         var o = vec4(preto, (1. - smoothstep(0.10 + px, 0.10 + px * 2.2, e)) * 0.9);
         return por_cima(o, d.cor.rgb, 1. - smoothstep(0.10 - px * 0.5, 0.10 + px * 0.5, e));
+    }
+    if tipo == 10 {
+        // sombra de um homem de frente, atrás dos lugares da roupa: medidas em alturas dele
+        let p = vec2(abs(q.x - tam.x * 0.5), q.y) / u;
+        var e = length((p - vec2(0., 0.078)) * vec2(1.18, 1.)) - 0.064;
+        e = min(e, seg(p, vec2(0., 0.12), vec2(0., 0.18)) - 0.030);
+        e = min(e, seg(p, vec2(0., 0.205), vec2(0.088, 0.212)) - 0.038);
+        e = min(e, seg(p, vec2(0.040, 0.23), vec2(0.028, 0.44)) - 0.068);
+        e = min(e, seg(p, vec2(0.030, 0.47), vec2(0.040, 0.50)) - 0.066);
+        e = min(e, seg(p, vec2(0.104, 0.215), vec2(0.134, 0.37)) - 0.027);
+        e = min(e, seg(p, vec2(0.134, 0.37), vec2(0.146, 0.51)) - 0.021);
+        e = min(e, seg(p, vec2(0.147, 0.53), vec2(0.146, 0.555)) - 0.024);
+        e = min(e, seg(p, vec2(0.052, 0.52), vec2(0.060, 0.73)) - 0.046);
+        e = min(e, seg(p, vec2(0.060, 0.73), vec2(0.062, 0.93)) - 0.033);
+        e = min(e, seg(p, vec2(0.064, 0.955), vec2(0.088, 0.965)) - 0.027);
+        let dd = -e * u;
+        let g = fract(vec2(q.x + q.y, q.x - q.y) / 7.) - 0.5;
+        let ret = (1. - smoothstep(0.14, 0.30, length(g))) * in.uv.y;
+        var o = vec4(0.);
+        o = por_cima(o, d.cor.rgb * 0.45, smoothstep(-0.7, 0.7, dd) * 0.85);
+        o = por_cima(o, mix(vec3(0.075, 0.085, 0.092), vec3(0.030, 0.035, 0.040), in.uv.y) + ret * 0.02, smoothstep(1.4, 2.6, dd));
+        return o;
     }
     // vinheta: cansaço escurece, pouca vida avermelha
     let c = (in.uv * 2. - 1.) * vec2(1., 0.92);
