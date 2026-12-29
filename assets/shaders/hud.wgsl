@@ -1,4 +1,4 @@
-// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle.
+// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
@@ -210,6 +210,16 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         o = por_cima(o, preto, max(max(fino, traco) * 0.88, grosso));
         o = por_cima(o, vec3(0.85, 0.05, 0.03), 1. - smoothstep(px * 1.5, px * 2.7, r));
         return vec4(o.rgb, o.a * d.p.y);
+    }
+    if tipo == 9 {
+        // duas setas, uma para cada lado, com contorno de tinta
+        let c = (in.uv - 0.5) * 2.;
+        let s = select(-1., 1., c.y < 0.);
+        let p = vec2(c.x * s, abs(c.y) - 0.40);
+        let e = min(seg(p, vec2(-0.72, 0.), vec2(0.66, 0.)), min(seg(p, vec2(0.70, 0.), vec2(0.38, -0.28)), seg(p, vec2(0.70, 0.), vec2(0.38, 0.28))));
+        let px = 2. / u;
+        var o = vec4(preto, (1. - smoothstep(0.10 + px, 0.10 + px * 2.2, e)) * 0.9);
+        return por_cima(o, d.cor.rgb, 1. - smoothstep(0.10 - px * 0.5, 0.10 + px * 0.5, e));
     }
     // vinheta: cansaço escurece, pouca vida avermelha
     let c = (in.uv * 2. - 1.) * vec2(1., 0.92);
