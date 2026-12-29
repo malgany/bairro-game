@@ -1,7 +1,7 @@
 // Mapa do canto (redondo) e mapa grande da tecla M (retangular).
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
-struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 3>,
+struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 2>,
     olhos: array<vec4<f32>, 3>, zumbis: array<vec4<f32>, 12>, alcances: array<vec4<f32>, 3>, vistos: array<vec4<u32>, 96> }
 @group(0) @binding(1) var<uniform> globais: Globals;
 @group(1) @binding(0) var<uniform> d: Dados;
@@ -124,8 +124,8 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         cor = mix(cor, tom, (1. - smoothstep(px * 0.7, px * 1.9, abs(ate - frente))) * vive * 0.70);
     } }
 
-    // onde ele acordou (anel claro) e as duas saídas (disco verde que pulsa). O que está fora da vista fica preso na beira e dá o rumo
-    for (var i = 0; i < 3; i++) {
+    // onde ele acordou (anel claro) e a saída do fim (disco vermelho que pulsa). O que está fora da vista fica preso na beira e dá o rumo
+    for (var i = 0; i < 2; i++) {
         let mk = d.marcas[i];
         if mk.z <= 0. { continue; }
         var pm = gira(mk.xy - d.centro, d.giro) / m;
@@ -138,10 +138,10 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
             cor = cobre(cor, vec3(0.93, 0.95, 0.96), abs(dm - 0.085) - 0.022, ep);
         } else {
             let pulso = fract(globais.time * 0.6);
-            cor = mix(cor, vec3(0.30, 0.95, 0.45), (1. - smoothstep(0., ep * 2., abs(dm - 0.12 - 0.17 * pulso) - 0.012)) * (1. - pulso) * 0.85);
+            cor = mix(cor, vec3(1.0, 0.36, 0.28), (1. - smoothstep(0., ep * 2., abs(dm - 0.12 - 0.17 * pulso) - 0.012)) * (1. - pulso) * 0.85);
             cor = cobre(cor, vec3(0.01), dm - 0.120, ep);
-            cor = cobre(cor, vec3(0.25, 0.86, 0.40), dm - 0.098, ep);
-            cor = cobre(cor, vec3(0.94, 1., 0.94), dm - 0.036, ep);
+            cor = cobre(cor, vec3(0.94, 0.24, 0.17), dm - 0.098, ep);
+            cor = cobre(cor, vec3(1., 0.94, 0.92), dm - 0.036, ep);
         }
     }
 
