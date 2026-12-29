@@ -2,7 +2,7 @@
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 2>,
-    olhos: array<vec4<f32>, 3>, zumbis: array<vec4<f32>, 12>, alcances: array<vec4<f32>, 3>, vistos: array<vec4<u32>, 96> }
+    olhos: array<vec4<f32>, 3>, zumbis: array<vec4<f32>, 12>, alcances: array<vec4<f32>, 3>, forcas: array<vec4<f32>, 3>, vistos: array<vec4<u32>, 96> }
 @group(0) @binding(1) var<uniform> globais: Globals;
 @group(1) @binding(0) var<uniform> d: Dados;
 @group(1) @binding(1) var campo: texture_2d<f32>;
@@ -75,10 +75,11 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     let cone = smoothstep(-0.02, 0.02, -p.y * 0.62 - abs(p.x)) * (1. - smoothstep(0.08, 0.66, rp));
     cor += vec3(0.24, 0.27, 0.20) * cone * 0.9;
 
-    // e aparecem os zumbis de perto, com o que cada um vê de quem está agachado: em vermelho, e cortado pelo que esconde
+    // os zumbis à vista, e por uns segundos o último lugar de quem saiu dela. Agachado, também o que cada um vê: em vermelho, e cortado pelo que esconde
     var marca = 9.;                    // a gota do zumbi mais perto deste ponto, e a cor dela
     var tinta = vec3(0.);
-    if furtivo > 0.003 {
+    var forca = 0.;
+    if !grande {
         var leque = 0.;
         for (var i = 0u; i < 12u; i++) {
             let z = d.zumbis[i];
@@ -87,24 +88,25 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
             let dl = w - z.xy;
             let longe = length(dl);
             let alc = d.furtivo.y * o.z;
-            if longe < alc + px * 2. {
+            let fz = d.forcas[i / 4u][i % 4u];
+            if furtivo > 0.003 && longe < alc + px * 2. {
                 // na frente dele, até onde a vista alcança; ou encostado, que ele nota até de costas
                 let lado = (dot(vec2(-sin(z.z), -cos(z.z)), dl) - o.x * longe) / sqrt(1. - o.x * o.x);
                 var ve = max(smoothstep(-px, px, lado), 1. - smoothstep(-px, px, longe - o.y)) * (1. - smoothstep(-px, px, longe - alc));
                 let fa = fract(atan2(dl.y, dl.x) / 6.2831853 + 1.) * 64.;
                 let r0 = u32(fa) % 64u;
                 let r1 = (r0 + 1u) % 64u;
-                let fb = clamp(longe / d.alcances[i / 4u][i % 4u] * 16. - 0.5, 0., 15.);
+                let fb = clamp(longe / max(d.alcances[i / 4u][i % 4u], 0.01) * 16. - 0.5, 0., 15.);
                 let b0 = u32(fb);
                 let b1 = min(b0 + 1u, 15u);
                 let livre = mix(mix(visto(i, r0, b0), visto(i, r1, b0), fract(fa)), mix(visto(i, r0, b1), visto(i, r1, b1), fract(fa)), fract(fb));
                 ve *= smoothstep(0.35, 0.65, livre);
-                leque = max(leque, ve * select(0.78, 1., z.w > 2.5));
+                leque = max(leque, ve * fz * select(0.78, 1., z.w > 2.5));
             }
             // a gota aponta para onde ele olha
             let gz = gira(q - gira(z.xy - d.centro, d.giro) / m, z.z - d.giro) / (esc * 0.4);
             let gota = min(length(gz) - 0.095, max(abs(gz.x) * 1.9 - (gz.y + 0.21) * 0.95, gz.y));
-            if gota < marca { marca = gota; tinta = mix(vec3(1., 0.56, 0.40), vec3(1., 0.16, 0.10), (z.w - 1.) * 0.5); }
+            if gota < marca { marca = gota; forca = fz; tinta = mix(vec3(1., 0.56, 0.40), vec3(1., 0.16, 0.10), (z.w - 1.) * 0.5); }
         }
         cor = mix(cor, vec3(1., 0.12, 0.07), leque * 0.5 * furtivo);
     }
@@ -145,7 +147,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
-    cor = mix(cor, cobre(cobre(cor, vec3(0.01), marca - 0.05, ep * 2.), tinta, marca, ep * 2.), furtivo);
+    cor = mix(cor, cobre(cobre(cor, vec3(0.01), marca - 0.05, ep * 2.), tinta, marca, ep * 2.), forca);
     // seta do jogador
     let s = max(p.y - 0.085, abs(p.x) * 1.75 - (p.y + 0.125) * 0.95);
     let seta = max(s, 0.050 - length(p - vec2(0., 0.125)));
