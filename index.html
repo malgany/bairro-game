@@ -78,7 +78,7 @@
   f.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox])')) { e.preventDefault(); const b = trocar.hidden ? entrar : trocar; if (!b.disabled) f.requestSubmit(b); } };
   caixa.onkeydown = (e) => { if (e.key === 'Escape') voltar(); };
   window.cadastro = {
-    abrir(texto) { aviso = texto; recado.textContent = ''; pedido = []; caixa.hidden = false; modo(); },
+    abrir(texto) { aviso = texto; recado.textContent = ''; pedido = []; botoes.forEach(b => b.disabled = false); caixa.hidden = false; modo(); },
     codigo(para) { modo(para); },
     fechar() { if (caixa.hidden) return; caixa.hidden = true; cod.value = senha.value = ''; mostrar(false); document.getElementById('jogo').focus(); },
     dizer(t, ocupado) { recado.textContent = ocupado ? 'Um momento…' : t; botoes.forEach(b => b.disabled = ocupado); },
@@ -101,6 +101,8 @@
   }
 // Ctrl agacha no jogo, e Ctrl com W fecha a aba: enquanto o mouse está preso no jogo, o navegador pergunta antes
 addEventListener('beforeunload', e => { if (document.pointerLockElement) { e.preventDefault(); e.returnValue = ''; } });
+// o jogo segura as teclas que o navegador usaria; F11 passa direto, para a tela inteira ser a do navegador, de onde Esc não sai
+addEventListener('keydown', e => { if (e.key === 'F11') e.stopImmediatePropagation(); }, true);
 // com a aba escondida o jogo para, e a música dos menus tem que parar junto; na volta é ele quem a liga de novo
 document.addEventListener('visibilitychange', () => { if (document.hidden) document.querySelectorAll('audio').forEach(a => a.pause()); });
 </script>
