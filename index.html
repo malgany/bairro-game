@@ -26,6 +26,8 @@
   #cadastro label { display: grid; gap: 5px; color: #a9ada9; }
   #cadastro input[type=email], #cadastro input[type=password], #cadastro input[type=text] { height: 46px; padding: 0 14px; font: inherit; font-size: 19px; color: #f2f0e6; background: #212629; border: 2px solid #212629; outline: none; }
   #cadastro input:focus-visible, #cadastro button:focus-visible { border-color: #f5bd38; outline: 2px solid #f5bd38; outline-offset: -2px; }
+  #cadastro [hidden] { display: none !important; }
+  #cadastro input[readonly] { opacity: .6; }
   #cadastro .mostrar { display: flex; gap: 8px; align-items: center; justify-content: end; }
   #cadastro output { min-height: 42px; color: #ff9b78; }
   #cadastro .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -36,28 +38,49 @@
 <canvas id="jogo"></canvas>
 <div id="capa"><img src="assets/inicio.jpg" alt="R.M.A.P." fetchpriority="high" onload="this.className='veio'"><div id="carregando">Carregando…<i></i></div></div>
 <div id="cadastro" hidden><form novalidate>
-  <h1>Entrar com uma conta</h1><p></p>
+  <h1></h1><p></p>
   <label>E-mail<input type="email" name="email" autocomplete="username" maxlength="120" spellcheck="false" autocapitalize="off"></label>
-  <label>Senha<input type="password" name="senha" autocomplete="current-password" maxlength="120"></label>
+  <label hidden>Código que chegou no e-mail<input type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="20"></label>
+  <label><span></span><input type="password" name="senha" autocomplete="current-password" maxlength="120"></label>
   <label class="mostrar"><input type="checkbox">Mostrar a senha</label>
   <output role="status"></output>
   <div class="botoes"><button class="sim" value="entrar">Entrar</button><button value="criar">Criar conta</button></div>
+  <button value="esqueci">Esqueci a senha</button>
+  <button class="sim" value="trocar" hidden>Trocar a senha e entrar</button>
   <button type="button">Voltar</button>
 </form></div>
 <script>
 // O formulário da conta fica na página, e não no desenho do jogo, para o navegador guardar a senha e deixar colar. O jogo o abre, lê e fecha (src/cadastro.rs).
 {
-  const caixa = document.getElementById('cadastro'), f = caixa.querySelector('form'), [email, senha, ver] = f.querySelectorAll('input'), recado = f.querySelector('output'), botoes = f.querySelectorAll('button');
-  let pedido = [];
+  const caixa = document.getElementById('cadastro'), f = caixa.querySelector('form'), [email, cod, senha, ver] = f.querySelectorAll('input'), recado = f.querySelector('output'), botoes = f.querySelectorAll('button');
+  const [entrar, , esqueci, trocar, sair] = botoes;
+  let pedido = [], aviso = '';
   const mostrar = (sim) => { ver.checked = sim; senha.type = sim ? 'text' : 'password'; };
   ver.onchange = () => mostrar(ver.checked);
-  f.onsubmit = (e) => { e.preventDefault(); recado.textContent = ''; pedido = [e.submitter?.value || 'entrar', email.value, senha.value]; };
-  const voltar = () => { if (!botoes[2].disabled) pedido = ['voltar']; };
-  botoes[2].onclick = voltar;
+  // o mesmo formulário pede e-mail e senha ou, para quem esqueceu, o código e a senha nova; o e-mail continua nele para o navegador guardar a senha certa
+  const modo = (para) => {
+    const c = para != null;
+    f.querySelector('h1').textContent = c ? 'Trocar a senha' : 'Entrar com uma conta';
+    f.querySelector('p').textContent = c ? `Se ${para} tem uma conta, o código chega em instantes. Veja também no lixo eletrônico.` : aviso;
+    f.querySelector('span').textContent = c ? 'Senha nova' : 'Senha';
+    if (c) email.value = para;
+    email.readOnly = c;
+    cod.parentNode.hidden = trocar.hidden = !c;
+    entrar.parentNode.hidden = esqueci.hidden = c;
+    senha.autocomplete = c ? 'new-password' : 'current-password';
+    cod.value = senha.value = ''; mostrar(false);
+    if (!caixa.hidden) (c ? cod : email.value ? senha : email).focus();
+  };
+  f.onsubmit = (e) => { e.preventDefault(); recado.textContent = ''; pedido = [e.submitter?.value || 'entrar', email.value, senha.value, cod.value]; };
+  const voltar = () => { if (!sair.disabled) pedido = ['voltar']; };
+  sair.onclick = voltar;
+  // Enter vale pelo primeiro botão do formulário, mesmo escondido: aqui ele vale pelo que está à vista
+  f.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox])')) { e.preventDefault(); const b = trocar.hidden ? entrar : trocar; if (!b.disabled) f.requestSubmit(b); } };
   caixa.onkeydown = (e) => { if (e.key === 'Escape') voltar(); };
   window.cadastro = {
-    abrir(aviso) { f.querySelector('p').textContent = aviso; recado.textContent = ''; pedido = []; senha.value = ''; mostrar(false); caixa.hidden = false; (email.value ? senha : email).focus(); },
-    fechar() { if (caixa.hidden) return; caixa.hidden = true; senha.value = ''; mostrar(false); document.getElementById('jogo').focus(); },
+    abrir(texto) { aviso = texto; recado.textContent = ''; pedido = []; caixa.hidden = false; modo(); },
+    codigo(para) { modo(para); },
+    fechar() { if (caixa.hidden) return; caixa.hidden = true; cod.value = senha.value = ''; mostrar(false); document.getElementById('jogo').focus(); },
     dizer(t, ocupado) { recado.textContent = ocupado ? 'Um momento…' : t; botoes.forEach(b => b.disabled = ocupado); },
     tirar() { const p = pedido; pedido = []; return p; },
   };
