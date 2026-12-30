@@ -1,4 +1,4 @@
-// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé.
+// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé, 11 cadeado.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
@@ -41,7 +41,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     let preto = vec3(0.004, 0.005, 0.007);
 
     if tipo == 0 {
-        // painel escuro de canto cortado, com contorno de tinta e retícula
+        // painel escuro de canto cortado, com contorno de tinta e retícula. p.w: contorno da cor dele; p.z: sem a cor no fundo
         let c = min(16., u * 0.22);
         let m = min(q, tam - q);
         let corta = min((q.x + (tam.y - q.y)) , ((tam.x - q.x) + q.y));
@@ -55,7 +55,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         let g = fract(vec2(q.x + q.y, q.x - q.y) / 7.) - 0.5;
         let ret = (1. - smoothstep(0.14, 0.30, length(g))) * smoothstep(0.35, 1.15, in.uv.x * 0.5 + in.uv.y * 0.7);
         o = vec4(o.rgb + ret * dentro * vec3(0.022, 0.026, 0.030), o.a);
-        o = vec4(o.rgb + dentro * d.cor.rgb * d.p.w * 0.10 * (1. - in.uv.y), o.a);
+        o = vec4(o.rgb + dentro * d.cor.rgb * d.p.w * (1. - d.p.z) * 0.10 * (1. - in.uv.y), o.a);
         return o;
     }
     if tipo == 1 {
@@ -243,6 +243,33 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         o = por_cima(o, d.cor.rgb * 0.45, smoothstep(-0.7, 0.7, dd) * 0.85);
         o = por_cima(o, mix(vec3(0.075, 0.085, 0.092), vec3(0.030, 0.035, 0.040), in.uv.y) + ret * 0.02, smoothstep(1.4, 2.6, dd));
         return o;
+    }
+    if tipo == 11 {
+        // cadeado e o tracejado que sai dele para as duas armas. p.y: fechado; p.z: mouse em cima. Medidas num quadro de 30 por 72
+        let e = u / 72.;
+        let p = q / e;
+        let m = 0.5 / e; // meio pixel da tela
+        let cor = mix(d.cor.rgb * mix(0.62, 1., d.p.y), mix(vec3(1.), d.cor.rgb * 1.25, d.p.y), d.p.z);
+        // o tracejado é um pedaço de círculo, da beira de uma arma à da outra, que passa por trás do cadeado
+        let v = p - vec2(54.5, 36.);
+        // quatro traços iguais para cima e quatro para baixo, contados do meio: o último encosta na arma
+        let passo = abs(atan2(v.y, -v.x)) * 39.5 - 16.5;
+        let traco = abs(passo - clamp(round((passo - 1.7) / 5.23), 0., 3.) * 5.23 - 1.7) - 1.7;
+        let linha = max(abs(length(v) - 39.5) - 0.85, traco);
+        // o arco: fechado, as duas pernas entram no corpo; aberto, ele sobe e só a da esquerda fica
+        let c = p - vec2(15., mix(29., 31., d.p.y));
+        var g = select(99., abs(length(c) - 5.), c.y <= 0.);
+        g = min(g, seg(c, vec2(-5., 0.), vec2(-5., 8.)));
+        g = min(g, seg(c, vec2(5., 0.), vec2(5., mix(2., 8., d.p.y)))) - 1.35;
+        let b = abs(p - vec2(15., 41.5)) - vec2(7.6, 5.6);
+        let corpo = length(max(b, vec2(0.))) + min(max(b.x, b.y), 0.) - 1.;
+        let tudo = min(g, corpo);
+        // contorno escuro, como o das outras peças
+        var o = vec4(0.);
+        o = por_cima(o, vec3(0.02), (1. - smoothstep(-m, m + 0.6, min(tudo - 1.1, linha - 0.6))) * 0.75);
+        o = por_cima(o, cor, 1. - smoothstep(-m, m, min(tudo, linha)));
+        let furo = min(length(p - vec2(15., 40.5)) - 1.7, seg(p, vec2(15., 40.5), vec2(15., 44.2)) - 0.8);
+        return por_cima(o, vec3(0.03), 1. - smoothstep(-m, m, furo));
     }
     // vinheta: cansaço escurece, pouca vida avermelha
     let c = (in.uv * 2. - 1.) * vec2(1., 0.92);
