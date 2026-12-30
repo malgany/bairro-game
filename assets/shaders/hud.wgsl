@@ -58,6 +58,18 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         o = vec4(o.rgb + dentro * d.cor.rgb * d.p.w * (1. - d.p.z) * 0.10 * (1. - in.uv.y), o.a);
         return o;
     }
+    if tipo == 12 {
+        // lugar marcado no mercado: contorno grosso, fundo da cor dele e um risco de "certo" no canto. p.y: com o cursor em cima
+        let c = min(16., u * 0.22);
+        let m = min(q, tam - q);
+        let corta = min((q.x + (tam.y - q.y)) , ((tam.x - q.x) + q.y));
+        let dd = min(min(m.x, m.y), (corta - c) * 0.7071);
+        var o = vec4(0.);
+        o = por_cima(o, preto, smoothstep(0., 1., dd) * 0.95);
+        o = por_cima(o, mix(d.cor.rgb, vec3(1., 0.96, 0.84), d.p.y), smoothstep(1.2, 2.0, dd));
+        o = mix(o, vec4(d.cor.rgb * mix(0.20, 0.30, d.p.y), 0.97), smoothstep(4.4, 5.4, dd));
+        return o;
+    }
     if tipo == 1 {
         // barra inclinada com gomos, brilho e rastro do que foi perdido
         let inc = 0.62;

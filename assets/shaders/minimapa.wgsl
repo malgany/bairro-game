@@ -126,7 +126,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         cor = mix(cor, tom, (1. - smoothstep(px * 0.7, px * 1.9, abs(ate - frente))) * vive * 0.70);
     } }
 
-    // onde ele acordou (anel claro) e a saída do fim (disco vermelho que pulsa). O que está fora da vista fica preso na beira e dá o rumo
+    // onde ele acordou (anel claro) e a saída do fim (disco verde que pulsa). O que está fora da vista fica preso na beira e dá o rumo
     for (var i = 0; i < 2; i++) {
         let mk = d.marcas[i];
         if mk.z <= 0. { continue; }
@@ -140,10 +140,10 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
             cor = cobre(cor, vec3(0.93, 0.95, 0.96), abs(dm - 0.085) - 0.022, ep);
         } else {
             let pulso = fract(globais.time * 0.6);
-            cor = mix(cor, vec3(1.0, 0.36, 0.28), (1. - smoothstep(0., ep * 2., abs(dm - 0.12 - 0.17 * pulso) - 0.012)) * (1. - pulso) * 0.85);
+            cor = mix(cor, vec3(0.36, 0.95, 0.48), (1. - smoothstep(0., ep * 2., abs(dm - 0.12 - 0.17 * pulso) - 0.012)) * (1. - pulso) * 0.85);
             cor = cobre(cor, vec3(0.01), dm - 0.120, ep);
-            cor = cobre(cor, vec3(0.94, 0.24, 0.17), dm - 0.098, ep);
-            cor = cobre(cor, vec3(1., 0.94, 0.92), dm - 0.036, ep);
+            cor = cobre(cor, vec3(0.10, 0.66, 0.26), dm - 0.098, ep);
+            cor = cobre(cor, vec3(0.93, 1., 0.94), dm - 0.036, ep);
         }
     }
 
