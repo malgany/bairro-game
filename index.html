@@ -4,19 +4,65 @@
 <meta name="viewport" content="width=device-width">
 <title>R.M.A.P.</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14181a; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #jogo { display: block; outline: none; }
-  #capa { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #eeece2; font: 600 20px system-ui, sans-serif; padding: 24px; background: #14181a; z-index: 1; }
+  /* a capa é a mesma imagem da tela inicial do jogo, no mesmo lugar: quando ele fica pronto, os botões aparecem onde estava a barra */
+  #capa { position: fixed; inset: 0; color: #eeece2; font: 600 20px system-ui, sans-serif; text-align: center; background: #000; overflow: hidden; z-index: 1; }
   #capa.sai { pointer-events: none; animation: sai .3s forwards; }
   @keyframes sai { to { opacity: 0; visibility: hidden; } }
-  #capa i { display: block; width: 150px; height: 6px; margin: 18px auto 0; background: #2a3134; overflow: hidden; transform: skewX(-18deg); }
+  #capa img { position: absolute; left: 50%; top: 50%; width: min(max(100vw, 177.78vh), 250vw); aspect-ratio: 16 / 9; transform: translate(-50%, -50%); opacity: 0; transition: opacity .5s; }
+  #capa img.veio { opacity: 1; }
+  #capa::after { content: ''; position: absolute; inset: 60% 0 0; background: linear-gradient(to top, rgba(0,0,0,.94), rgba(0,0,0,.80) 45%, transparent); }
+  #carregando { position: absolute; left: 24px; right: 24px; bottom: 11%; z-index: 1; }
+  #capa i { display: block; width: 260px; height: 8px; margin: 16px auto 0; background: #2a3134; overflow: hidden; transform: skewX(-18deg); }
   #capa i::after { content: ''; display: block; width: 40%; height: 100%; background: #f5bd38; animation: vai 1.1s ease-in-out infinite alternate; }
-  #capa button { display: block; margin: 22px auto 0; padding: 11px 26px; border: 0; background: #f5bd38; color: #14181a; font: inherit; font-size: 17px; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
-  #capa button:hover, #capa button:focus-visible { background: #ffd977; }
   @keyframes vai { from { transform: translateX(0); } to { transform: translateX(150%); } }
+  /* o formulário da conta, por cima da capa do jogo */
+  #cadastro { position: fixed; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); font: 400 16px system-ui, sans-serif; color: #eeece2; }
+  #cadastro[hidden] { display: none; }
+  #cadastro form { width: min(460px, 100vw - 32px); max-height: 100vh; overflow: auto; box-sizing: border-box; padding: 26px; background: #0e1112; display: grid; gap: 9px; }
+  #cadastro h1 { margin: 0; font: 700 26px system-ui, sans-serif; color: #f5bd38; }
+  #cadastro p { margin: 0 0 6px; color: #a9ada9; }
+  #cadastro label { display: grid; gap: 5px; color: #a9ada9; }
+  #cadastro input[type=email], #cadastro input[type=password], #cadastro input[type=text] { height: 46px; padding: 0 14px; font: inherit; font-size: 19px; color: #f2f0e6; background: #212629; border: 2px solid #212629; outline: none; }
+  #cadastro input:focus-visible, #cadastro button:focus-visible { border-color: #f5bd38; outline: 2px solid #f5bd38; outline-offset: -2px; }
+  #cadastro .mostrar { display: flex; gap: 8px; align-items: center; justify-content: end; }
+  #cadastro output { min-height: 42px; color: #ff9b78; }
+  #cadastro .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #cadastro button { height: 46px; font: inherit; font-size: 18px; font-weight: 600; color: #f2f0e6; background: #2a3134; border: 0; cursor: pointer; }
+  #cadastro button.sim { color: #14171a; background: #f5bd38; }
+  #cadastro button:disabled { opacity: .5; cursor: default; }
 </style>
 <canvas id="jogo"></canvas>
-<div id="capa"><div id="carregando">Carregando o bairro…<i></i></div></div>
+<div id="capa"><img src="assets/inicio.jpg" alt="R.M.A.P." fetchpriority="high" onload="this.className='veio'"><div id="carregando">Carregando…<i></i></div></div>
+<div id="cadastro" hidden><form novalidate>
+  <h1>Entrar com uma conta</h1><p></p>
+  <label>E-mail<input type="email" name="email" autocomplete="username" maxlength="120" spellcheck="false" autocapitalize="off"></label>
+  <label>Senha<input type="password" name="senha" autocomplete="current-password" maxlength="120"></label>
+  <label class="mostrar"><input type="checkbox">Mostrar a senha</label>
+  <output role="status"></output>
+  <div class="botoes"><button class="sim" value="entrar">Entrar</button><button value="criar">Criar conta</button></div>
+  <button type="button">Voltar</button>
+</form></div>
+<script>
+// O formulário da conta fica na página, e não no desenho do jogo, para o navegador guardar a senha e deixar colar. O jogo o abre, lê e fecha (src/cadastro.rs).
+{
+  const caixa = document.getElementById('cadastro'), f = caixa.querySelector('form'), [email, senha, ver] = f.querySelectorAll('input'), recado = f.querySelector('output'), botoes = f.querySelectorAll('button');
+  let pedido = [];
+  const mostrar = (sim) => { ver.checked = sim; senha.type = sim ? 'text' : 'password'; };
+  ver.onchange = () => mostrar(ver.checked);
+  f.onsubmit = (e) => { e.preventDefault(); recado.textContent = ''; pedido = [e.submitter?.value || 'entrar', email.value, senha.value]; };
+  const voltar = () => { if (!botoes[2].disabled) pedido = ['voltar']; };
+  botoes[2].onclick = voltar;
+  caixa.onkeydown = (e) => { if (e.key === 'Escape') voltar(); };
+  window.cadastro = {
+    abrir(aviso) { f.querySelector('p').textContent = aviso; recado.textContent = ''; pedido = []; senha.value = ''; mostrar(false); caixa.hidden = false; (email.value ? senha : email).focus(); },
+    fechar() { if (caixa.hidden) return; caixa.hidden = true; senha.value = ''; mostrar(false); document.getElementById('jogo').focus(); },
+    dizer(t, ocupado) { recado.textContent = ocupado ? 'Um momento…' : t; botoes.forEach(b => b.disabled = ocupado); },
+    tirar() { const p = pedido; pedido = []; return p; },
+  };
+}
+</script>
 <script type="module">
   const aviso = (t) => { const e = document.getElementById('carregando'); if (e) e.textContent = t; };
   const gpu = navigator.gpu && await navigator.gpu.requestAdapter();
@@ -32,5 +78,7 @@
   }
 // Ctrl agacha no jogo, e Ctrl com W fecha a aba: enquanto o mouse está preso no jogo, o navegador pergunta antes
 addEventListener('beforeunload', e => { if (document.pointerLockElement) { e.preventDefault(); e.returnValue = ''; } });
+// com a aba escondida o jogo para, e a música dos menus tem que parar junto; na volta é ele quem a liga de novo
+document.addEventListener('visibilitychange', () => { if (document.hidden) document.querySelectorAll('audio').forEach(a => a.pause()); });
 </script>
 </html>

@@ -1,4 +1,4 @@
-// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé.
+// Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé, 11 casa, 12 barraca de feira, 13 seta de continuar.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
 struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
@@ -15,6 +15,7 @@ fn ruido(p: vec2<f32>) -> f32 {
 }
 fn por_cima(a: vec4<f32>, c: vec3<f32>, k: f32) -> vec4<f32> { return vec4(mix(a.rgb, c, k), max(a.a, k)); }
 fn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 { let v = b - a; return length(p - a - v * clamp(dot(p - a, v) / dot(v, v), 0., 1.)); }
+fn caixa(p: vec2<f32>, c: vec2<f32>, m: vec2<f32>) -> f32 { let a = abs(p - c) - m; return max(a.x, a.y); }
 // caixa inclinada: distância em pixels até a borda, negativa dentro
 fn inclinada(q: vec2<f32>, tam: vec2<f32>, inc: f32, corte_esq: f32) -> f32 {
     let x0 = corte_esq * (tam.y - q.y);
@@ -241,6 +242,53 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         var o = vec4(0.);
         o = por_cima(o, d.cor.rgb * 0.45, smoothstep(-0.7, 0.7, dd) * 0.85);
         o = por_cima(o, mix(vec3(0.075, 0.085, 0.092), vec3(0.030, 0.035, 0.040), in.uv.y) + ret * 0.02, smoothstep(1.4, 2.6, dd));
+        return o;
+    }
+    if tipo >= 11 && tipo <= 13 {
+        // desenhos do menu da cidade: chapados, com sombra dura de um lado e contorno de tinta
+        let p = in.uv;
+        let px = 1. / u;
+        let fora = 0.030;
+        var o = vec4(0.);
+        let claro = vec3(0.86, 0.82, 0.70);
+        if tipo == 11 {
+            let telhado = max(max(p.y - 0.50, abs(p.x - 0.5) * 0.80 + 0.12 - p.y), abs(p.x - 0.5) - 0.44);
+            let corpo = caixa(p, vec2(0.5, 0.66), vec2(0.31, 0.24));
+            let chamine = caixa(p, vec2(0.74, 0.24), vec2(0.055, 0.13));
+            let tudo = min(min(telhado, corpo), chamine);
+            o = por_cima(o, preto, 1. - smoothstep(fora - px, fora + px, tudo));
+            o = por_cima(o, vec3(0.33, 0.10, 0.05), 1. - smoothstep(-px, px, chamine + 0.012));
+            o = por_cima(o, mix(claro, claro * 0.55, step(0.62, p.x)), 1. - smoothstep(-px, px, corpo + 0.012));
+            o = por_cima(o, preto, 1. - smoothstep(-px, px, telhado - 0.022));
+            o = por_cima(o, mix(d.cor.rgb, d.cor.rgb * vec3(0.72, 0.52, 0.45), step(0.5, p.x)), 1. - smoothstep(-px, px, telhado + 0.010));
+            let porta = caixa(p, vec2(0.40, 0.75), vec2(0.075, 0.145));
+            let janela = caixa(p, vec2(0.65, 0.66), vec2(0.075, 0.065));
+            o = por_cima(o, preto, 1. - smoothstep(-px, px, min(porta, janela) - 0.020));
+            o = por_cima(o, vec3(0.20, 0.08, 0.035), 1. - smoothstep(-px, px, porta));
+            o = por_cima(o, vec3(0.10, 0.34, 0.52), 1. - smoothstep(-px, px, janela));
+        } else if tipo == 12 {
+            // toldo de listras com a beira em meia-lua, dois pés e o balcão com frutas
+            let gomo = (p.x - 0.08) / 0.168;
+            let onda = 0.045 * sqrt(max(0., 1. - pow(fract(gomo) * 2. - 1., 2.)));
+            let toldo = max(max(0.12 - p.y, p.y - 0.40 - onda), abs(p.x - 0.5) - 0.34 - 0.29 * (p.y - 0.12));
+            let pes = min(caixa(p, vec2(0.16, 0.62), vec2(0.028, 0.27)), caixa(p, vec2(0.84, 0.62), vec2(0.028, 0.27)));
+            let balcao = caixa(p, vec2(0.5, 0.77), vec2(0.40, 0.125));
+            var frutas = 1.;
+            for (var i = 0; i < 4; i++) { frutas = min(frutas, length(p - vec2(0.27 + 0.153 * f32(i), 0.615)) - 0.066); }
+            let tudo = min(min(toldo, pes), min(balcao, frutas));
+            o = por_cima(o, preto, 1. - smoothstep(fora - px, fora + px, tudo));
+            o = por_cima(o, claro * 0.45, 1. - smoothstep(-px, px, pes));
+            let qual = floor((p.x - 0.19) / 0.153);
+            o = por_cima(o, select(vec3(0.72, 0.09, 0.05), vec3(0.20, 0.46, 0.08), fract(qual * 0.5) > 0.25), 1. - smoothstep(-px, px, frutas + 0.010));
+            o = por_cima(o, preto, 1. - smoothstep(-px, px, balcao - 0.022));
+            o = por_cima(o, mix(vec3(0.36, 0.17, 0.065), vec3(0.20, 0.085, 0.032), step(0.5, fract((p.y - 0.645) / 0.125))), 1. - smoothstep(-px, px, balcao));
+            o = por_cima(o, preto, 1. - smoothstep(-px, px, toldo - 0.022));
+            o = por_cima(o, select(claro, d.cor.rgb, fract(floor(gomo) * 0.5) < 0.25) * mix(1., 0.72, step(0.33, p.y)), 1. - smoothstep(-px, px, toldo));
+        } else {
+            let seta = max(max(0.20 - p.x, (p.x - 0.86) * 0.5 + abs(p.y - 0.5) * 0.87), abs(p.y - 0.5) - 0.38);
+            o = por_cima(o, preto, 1. - smoothstep(fora - px, fora + px, seta));
+            o = por_cima(o, mix(d.cor.rgb, d.cor.rgb * vec3(0.72, 0.52, 0.45), step(0.5, p.y)), 1. - smoothstep(-px, px, seta));
+        }
         return o;
     }
     // vinheta: cansaço escurece, pouca vida avermelha
