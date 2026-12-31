@@ -435,22 +435,26 @@ fn efeito(e: i32, q: vec2<f32>, claro: f32, ponta: f32, beira: f32, px: f32) -> 
     c = mix(c, lin(1., 1., 0.86), raio);
     return Mut(c, lin(1., 0.94, 0.45) * raio * 1.1 + lin(0.85, 0.60, 0.06) * 0.14 + lin(1., 0.85, 0.25) * beira * 0.30);
 }
-fn mutante(uv: vec2<f32>, cor: vec3<f32>, beira: f32, px: f32) -> Mut {
-    let q = (uv - 20.) * 0.25;
+// O que o ponto pede a `efeito`: até dois efeitos, `a` e `b`, e quanto o segundo entra. `efeito` é chamado num lugar só: cada chamada a mais
+// é uma cópia inteira dele no programa da placa, e na primeira visita o navegador leva segundos para compilar cada uma
+struct Pede { a: i32, b: i32, q: vec2<f32>, claro: f32, ponta: f32, w0: f32, forte: f32, beira: f32, px: f32 }
+fn da_arma(uv: vec2<f32>, cor: vec3<f32>, beira: f32, px: f32) -> Pede {
     let n = i32(floor(srgb(cor.g) * 85. + 0.01));
-    let forte = f32(n / 36);
     let a = (n % 36) / 6; let b = n % 6;
-    let claro = clamp(srgb(cor.r) * 1.35, 0., 1.);
     let w0 = srgb(cor.b);
-    let um = efeito(a, q, claro, select(0., w0, b == 0 && a == 3), beira, px);
-    var c = um;
-    if b > 0 {
-        let dois = efeito(b, q, claro, 0., beira, px);
-        let w = smoothstep(0.32, 0.68, w0 + (fbm(q * 40.) - 0.5) * 0.55);
-        c = Mut(mix(um.cor, dois.cor, w), mix(um.luz, dois.luz, w));
+    return Pede(a, b, (uv - 20.) * 0.25, clamp(srgb(cor.r) * 1.35, 0., 1.), select(0., w0, b == 0 && a == 3), w0, f32(n / 36), beira, px);
+}
+fn mutante(d: Pede) -> Mut {
+    var c = Mut(vec3(0.), vec3(0.));
+    var w = 1.;
+    for (var i = 0; i < 2; i++) {
+        let m = efeito(select(d.a, d.b, i == 1), d.q, d.claro, select(d.ponta, 0., i == 1), d.beira, d.px);
+        c = Mut(mix(c.cor, m.cor, w), mix(c.luz, m.luz, w));
+        if d.b <= 0 { break; }
+        w = smoothstep(0.32, 0.68, d.w0 + (fbm(d.q * 40.) - 0.5) * 0.55);
     }
     let pulsa = 0.5 + 0.5 * sin(vista::globals.time * 3.1);
-    c.luz = c.luz * (1. + forte * (0.9 + 0.5 * pulsa)) + c.cor * forte * (0.18 + 0.12 * pulsa);
+    c.luz = c.luz * (1. + d.forte * (0.9 + 0.5 * pulsa)) + c.cor * d.forte * (0.18 + 0.12 * pulsa);
     return c;
 }
 
@@ -689,6 +693,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // ---------- personagem e objetos de perto ----------
     var risco = 0.; var brilho = 0.;
     let ver = normalize(olho - p);
+    var pede = Pede(); var peso = 0.; // o efeito Mutante deste ponto, e quanto da cor é dele
     if k == 19 { // tecido: dobras irregulares na sombra e riscos de tinta
         let n = fbm(uv * vec2(9., 6.)); let n2 = fbm(uv * vec2(15., 21.) + 7.);
         faixa_extra = (n - 0.5) * 1.05;
@@ -716,8 +721,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         risco = (1. - smoothstep(0.003, 0.010, abs(n - 0.46))) * step(0.55, ruido(uv * 22.)) * 0.45;
     } else if k == 23 && uv.x > 15. && uv.y > 15. {
         let h = normalize(ver + astro);
-        let m = mutante(uv, in.color.rgb, smoothstep(0.55, 0.85, 1. - max(dot(nor, ver), 0.)), px * 0.25);
-        c = m.cor; corpo = m.cor; acende = m.luz;
+        pede = da_arma(uv, in.color.rgb, smoothstep(0.55, 0.85, 1. - max(dot(nor, ver), 0.)), px * 0.25);
+        peso = 1.;
         brilho = smoothstep(0.80, 0.84, dot(nor, h)) * 0.16;
     } else if k == 23 { // metal: reflexo duro
         let h = normalize(ver + vista::lights.directional_lights[0].direction_to_light.xyz);
@@ -741,9 +746,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // o inimigo congelado, envenenado ou levando choque fica com a cara do efeito
     if par.fora < -0.5 && k >= 19 && k < 26 {
         let e = i32(-par.fora + 0.5);
-        let m = efeito(e, vec2(p.x + p.z, p.y) * 0.17, clamp(dot(c, vec3(1.1)), 0.15, 1.), 0., smoothstep(0.60, 0.85, 1. - max(dot(nor, ver), 0.)), px * 0.17);
-        let q = select(0.50, 0.82, e == 1);
-        c = mix(c, m.cor, q); corpo = c; acende = m.luz * q;
+        pede = Pede(e, 0, vec2(p.x + p.z, p.y) * 0.17, clamp(dot(c, vec3(1.1)), 0.15, 1.), 0., 0., 0., smoothstep(0.60, 0.85, 1. - max(dot(nor, ver), 0.)), px * 0.17);
+        peso = select(0.50, 0.82, e == 1);
+    }
+    if peso > 0. {
+        let m = mutante(pede);
+        c = mix(c, m.cor, peso); corpo = c; acende = m.luz * peso;
     }
     if alfa < 0.02 || (par.fora > 0. && dot(nor, ver) < 0.) { discard; }
 

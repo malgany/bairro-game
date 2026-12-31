@@ -87,6 +87,34 @@
   };
 }
 </script>
+<script>
+// O jogo pede cada desenho da placa (pipeline) na hora, e o navegador parava a página até compilar: na primeira visita, uns dez segundos.
+// Aqui o pedido vai para fora da linha principal. Enquanto não chega, vale o último pronto do mesmo feitio (é o que segura a imagem ao mudar de
+// qualidade) ou, sem nenhum, aquela peça fica sem desenho. O jogo pergunta em `compilando` se já pode mostrar (src/estudio.rs e src/obra.rs).
+if (self.GPUDevice && GPUDevice.prototype.createRenderPipelineAsync) {
+  const D = GPUDevice.prototype, P = GPURenderPassEncoder.prototype, criar = D.createRenderPipeline, por = P.setPipeline;
+  const falta = new Set(), prontos = new Map(), nomes = ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect', 'multiDrawIndirect', 'multiDrawIndexedIndirect'].filter(n => P[n]);
+  const nativos = nomes.map(n => P[n]), mudos = new WeakSet();
+  // as chamadas de desenho só passam por aqui enquanto falta alguma coisa
+  const vigiar = (sim) => nomes.forEach((n, i) => { P[n] = sim ? function (...a) { if (!mudos.has(this)) nativos[i].apply(this, a); } : nativos[i]; });
+  D.createRenderPipeline = function (d) {
+    const eu = { feito: null, reserva: null, malha: /mesh_pipeline/.test(d.label) };
+    const { vertex: v, fragment: f, layout, ...resto } = d, feitio = JSON.stringify([resto, v.buffers, f?.targets]);
+    const iguais = prontos.get(layout) ?? new Map();
+    prontos.set(layout, iguais);
+    eu.reserva = iguais.get(feitio) ?? null;
+    if (!falta.size) vigiar(true);
+    falta.add(eu);
+    this.createRenderPipelineAsync(d).catch(() => criar.call(this, d)).then(p => { eu.feito = p; eu.reserva = null; iguais.set(feitio, p); falta.delete(eu); if (!falta.size) vigiar(false); });
+    return eu;
+  };
+  P.setPipeline = function (o) {
+    const p = o instanceof GPURenderPipeline ? o : o.feito ?? o.reserva;
+    if (p) { mudos.delete(this); por.call(this, p); } else mudos.add(this);
+  };
+  self.compilando = (soTela) => { for (const x of falta) if (!soTela || !x.malha) return true; return false; };
+}
+</script>
 <script type="module">
   const aviso = (t) => { const e = document.getElementById('carregando'); if (e) e.textContent = t; };
   const gpu = navigator.gpu && await navigator.gpu.requestAdapter();
