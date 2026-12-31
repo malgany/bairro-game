@@ -6,6 +6,7 @@
     mesh_functions,
     skinning,
     forward_io::VertexOutput,
+    mesh_view_bindings as vista,
     view_transformations::position_world_to_clip,
 }
 
@@ -41,6 +42,17 @@ fn cor_linear(c: vec3<f32>) -> vec3<f32> {
     return select(select(alto, c / 12.92, c <= vec3<f32>(0.04045)), vec3<f32>(1.), c >= vec3<f32>(1.));
 }
 
+#ifdef EXTRA
+// A grama perto da câmera (grama.rs): encolhe ao longe, até sumir no desenho do chão, e balança com o vento. No uv vão o alcance dela
+// (em 64 avos de metro; zero no capim dos terrenos, que não encolhe) e a altura do ponto. Igual no toon_antes.wgsl.
+fn relva(p: vec3<f32>, uv: vec2<f32>, olho: vec3<f32>, t: f32) -> vec3<f32> {
+    var q = p;
+    if uv.x > 0. { let f = smoothstep(uv.x * 38., uv.x * 64., distance(p.xz, olho.xz)); q.y -= uv.y * f + 0.06 * f; }
+    let v = sin(t * 1.6 + p.x * 0.55 + p.z * 0.35) * 0.6 + sin(t * 3.1 + p.x * 1.7 - p.z * 1.1) * 0.25;
+    return q + vec3(0.86, 0., 0.50) * v * 0.22 * uv.y * min(uv.y * 2.5, 1.);
+}
+
+#endif
 @vertex
 fn vertex(v: Ponto) -> VertexOutput {
     var out: VertexOutput;
@@ -64,11 +76,18 @@ fn vertex(v: Ponto) -> VertexOutput {
 #endif
 
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0));
+#ifndef EXTRA
     out.position = position_world_to_clip(out.world_position.xyz);
 
+#endif
     // o quarto byte da cor: o tipo nos cinco bits de baixo e, nos três de cima, a escala do uv (`uv16` em malha.rs)
     let k = u32(round(v.color.a * 255.));
     out.uv = round(v.uv * 65535.) * (f32(1u << (2u * (k >> 5u))) / 32768.);
+#ifdef EXTRA
+    if (k & 31u) == 25u { out.world_position = vec4(relva(out.world_position.xyz, out.uv, vista::view.world_position, vista::globals.time), 1.); }
+    out.position = position_world_to_clip(out.world_position.xyz);
+    if (k & 31u) == 10u && out.uv.x > 400. { out.position = vec4(0., 0., -1., 1.); } // folha que só faz sombra (grama.rs): fora da tela
+#endif
     out.color = vec4<f32>(cor_linear(v.color.rgb), f32(k & 31u) / 32.);
 
 #ifdef VERTEX_OUTPUT_INSTANCE_INDEX

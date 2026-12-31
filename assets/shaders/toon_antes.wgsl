@@ -5,8 +5,13 @@
     mesh_functions,
     prepass_io::VertexOutput,
     skinning,
+    mesh_view_bindings as vista,
     view_transformations::position_world_to_clip,
 }
+#ifdef EXTRA
+#import bevy_render::globals::Globals
+@group(0) @binding(1) var<uniform> relogio: Globals;
+#endif
 
 struct Ponto {
     @builtin(instance_index) instance_index: u32,
@@ -39,6 +44,17 @@ fn normal_inteira(n: vec4<f32>) -> vec3<f32> {
     return vec3<f32>(c.x + a, c.y + b, sign(c.z) * 126.4);
 }
 
+#ifdef EXTRA
+// A grama perto da câmera (grama.rs): encolhe ao longe, até sumir no desenho do chão, e balança com o vento. No uv vão o alcance dela
+// (em 64 avos de metro; zero no capim dos terrenos, que não encolhe) e a altura do ponto. Igual no toon_ponto.wgsl.
+fn relva(p: vec3<f32>, uv: vec2<f32>, olho: vec3<f32>, t: f32) -> vec3<f32> {
+    var q = p;
+    if uv.x > 0. { let f = smoothstep(uv.x * 38., uv.x * 64., distance(p.xz, olho.xz)); q.y -= uv.y * f + 0.06 * f; }
+    let v = sin(t * 1.6 + p.x * 0.55 + p.z * 0.35) * 0.6 + sin(t * 3.1 + p.x * 1.7 - p.z * 1.1) * 0.25;
+    return q + vec3(0.86, 0., 0.50) * v * 0.22 * uv.y * min(uv.y * 2.5, 1.);
+}
+
+#endif
 @vertex
 fn vertex(v: Ponto) -> VertexOutput {
     var out: VertexOutput;
@@ -56,7 +72,24 @@ fn vertex(v: Ponto) -> VertexOutput {
 #endif
 
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0));
+#ifdef EXTRA
+#ifdef VERTEX_COLORS
+#ifdef VERTEX_UVS_A
+    let k = u32(round(v.color.a * 255.));
+    let q = round(v.uv * 65535.) * (f32(1u << (2u * (k >> 5u))) / 32768.);
+    if (k & 31u) == 25u { out.world_position = vec4(relva(out.world_position.xyz, q, vista::view.world_position, relogio.time), 1.); }
+#endif
+#endif
     out.position = position_world_to_clip(out.world_position.xyz);
+#ifdef VERTEX_COLORS
+#ifdef VERTEX_UVS_A
+    // folha que só faz sombra (grama.rs): aparece para o sol, que vê sem perspectiva, e não para a câmera
+    if (k & 31u) == 10u && q.x > 400. && vista::view.clip_from_view[3].w == 0. { out.position = vec4(0., 0., -1., 1.); }
+#endif
+#endif
+#else
+    out.position = position_world_to_clip(out.world_position.xyz);
+#endif
 #ifdef UNCLIPPED_DEPTH_ORTHO_EMULATION
     out.unclipped_depth = out.position.z;
     out.position.z = min(out.position.z, 1.0);

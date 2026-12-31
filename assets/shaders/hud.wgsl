@@ -161,7 +161,21 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         var o = vec4(preto, som * 0.55);
         o = por_cima(o, mix(vec3(0.60, 0.62, 0.58), d.cor.rgb, 0.4), smoothstep(0.3, 0.8, fora) * 0.85);
         o = vec4(mix(o.rgb, f.rgb / max(f.a, 0.001) * 1.25, smoothstep(0.1, 0.9, f.a)), max(o.a, f.a));
-        return o * vec4(1., 1., 1., mix(1., 0.35, d.p.z));
+        o = o * vec4(1., 1., 1., mix(1., 0.35, d.p.z));
+        // barrinhas de uso em cima da foto: as que restam acesas, as gastas só no contorno
+        if d.p.w > 0.5 {
+            let n = d.p.w - 1.;
+            let larg = min(tam.x * 0.17, 26.); let alt = max(tam.y * 0.075, 4.); let vao = larg * 0.22;
+            for (var i = 0; i < 3; i++) {
+                let c = vec2(tam.x * 0.5 + (f32(i) - 1.) * (larg + vao), tam.y * 0.15);
+                let b = abs(q - c) - vec2(larg, alt) * 0.5;
+                let dd = max(b.x, b.y);
+                o = por_cima(o, preto, (1. - smoothstep(0.8, 1.8, dd)) * 0.9);
+                let cheia = f32(i) < n - 0.5;
+                o = por_cima(o, select(vec3(0.16, 0.17, 0.18), vec3(0.95, 0.54, 0.06), cheia), 1. - smoothstep(-0.8, 0.2, dd));
+            }
+        }
+        return o;
     }
     if tipo == 4 {
         let dd = -inclinada(q, tam, 0.62, d.p.y);
