@@ -565,7 +565,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     else if fundo && k == 11 {
         // a água rasa do canal: verde-escura, com riscos claros que andam devagar e uma beirada de espuma
         let t = vista::globals.time;
-        if uv.y > 3.5 { c = mix(c, lin(0.75, 0.85, 0.74), step(0.55, ruido(vec2((p.x + p.z) * 9., p.y * 2.2 + t * 3.)))); alfa = 0.8; }
+        if uv.y > 6.5 { // a espuma onde a água da saída bate: fervendo no meio e se desfazendo na beirada
+            let o = ruido(p.xz * 9. + vec2(t * 2.1, -t * 2.7)) * 0.6 + ruido(p.xz * 21. - vec2(t * 3.3, t * 1.9)) * 0.4;
+            c = mix(lin(0.52, 0.60, 0.50), lin(0.80, 0.88, 0.80), step(0.5, o));
+            alfa = 0.85 * step(uv.x, 0.28 + o * 0.85);
+        }
+        else if uv.y > 3.5 { c = mix(c, lin(0.62, 0.77, 0.76), step(0.55, ruido(vec2((p.x + p.z) * 9., p.y * 2.2 + t * 3.)))); alfa = 0.8; }
         else {
             let o = fbm(p.xz * 1.1 + vec2(t * 0.10, t * 0.07));
             let r = abs(o - 0.5);
@@ -739,6 +744,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     else if k == 30 && fundo {
         let meio = max(dot(nor, ver), 0.);
+        if c.g < c.r * 0.5 { return vec4(c, meio * meio * meio * 0.48); } // o clarão vermelho dos olhos dos zumbis daqui
         return vec4(mix(lin(1., 0.93, 0.68), mix(lin(1., 0.55, 0.16), lin(1., 0.86, 0.50), meio), uv.y), mix(1., meio * meio * meio * 0.55, uv.y));
     }
     else if k == 30 { // lente e clarão de poste: uv.x é a vez de acender e uv.y diz qual dos dois
@@ -770,7 +776,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if fundo {
         let s = galeria(p, nor, f32(k == 11 || k == 25)) + (faixa_extra * 0.05);
         let volta = 0.110 * (1. - smoothstep(3., 15., dist)) * (0.55 + 0.45 * smoothstep(-0.2, 0.4, dot(nor, ver)));
-        var l = mix(vec3(0.080, 0.098, 0.110), vec3(0.108, 0.128, 0.134), smoothstep(-0.1, 0.1, nor.y)) + vec3(0.9, 1., 1.) * volta;
+        var l = mix(vec3(0.080, 0.098, 0.110), vec3(0.108, 0.128, 0.134), smoothstep(-0.1, 0.1, nor.y)) * mix(1., 0.16, smoothstep(14., 34., dist)) + vec3(0.9, 1., 1.) * volta; // longe das lâmpadas e dele, quase breu
         l += vec3(1.00, 0.70, 0.38) * (0.16 * smoothstep(0.050, 0.065, s.x) + 0.34 * smoothstep(0.19, 0.215, s.x) + 0.55 * smoothstep(0.46, 0.50, s.x));
         l += vec3(0.55, 0.78, 0.95) * (0.18 * smoothstep(0.06, 0.08, s.y) + 0.50 * smoothstep(0.30, 0.34, s.y));
         c *= l;

@@ -51,7 +51,10 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     cor = mix(cor, vec3(0.06, 0.24, 0.38), smoothstep(0.25, 0.6, pl.y));
     let pista = mix(vec3(0.40, 0.46, 0.45), vec3(0.42, 0.21, 0.095), step(0.5, t.b));
     cor = mix(cor, vec3(0.012, 0.018, 0.020), 1. - smoothstep(0.4 + px * 1.2, 0.4 + px * 2.6, via));
-    cor = mix(cor, pista, 1. - smoothstep(-px * 0.6, px * 0.6, via - 0.1));
+    // no esgoto, o que ele já andou fica pintado
+    let andou = smoothstep(0.42, 0.58, textureSampleLevel(planta, campo_s, uv, 0.).b);
+    let chao = mix(pista, vec3(0.10, 0.56, 0.66), andou);
+    cor = mix(cor, chao, 1. - smoothstep(-px * 0.6, px * 0.6, via - 0.1));
     // mata em volta: tapa tudo que fica do lado de fora, com copas miúdas e uma beira clara
     let borda = max(abs(w.x / d.tam.x), abs(w.y / d.tam.y));
     let mata = max((t.a - 0.5) * 32., (borda - 0.5) * 4000.);
