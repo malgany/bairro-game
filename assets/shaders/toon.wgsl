@@ -537,9 +537,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
     // a hora do dia chega com a luz (ver dia.rs): de onde ela vem, a cor dela e, no quarto número, a força;
     // na luz ambiente, que este shader não usa, vêm onde está o sol e quanto os postes já acenderam
-    let astro = vista::lights.directional_lights[0].direction_to_light.xyz;
-    let cor_luz = vista::lights.directional_lights[0].color;
-    let ceu = vista::lights.ambient_color;
+    // o estúdio das fotos fica a 400 m do chão e tem sempre a luz da manhã (MANHA e CLARO de dia.rs), seja que hora for na rua
+    let foto = olho.y > 300.;
+    let da_foto = normalize(vec3(-0.80, 0.62, 0.42));
+    let astro = select(vista::lights.directional_lights[0].direction_to_light.xyz, da_foto, foto);
+    let cor_luz = select(vista::lights.directional_lights[0].color, vec4(1.0, 0.86, 0.66, 1.), foto);
+    let ceu = select(vista::lights.ambient_color, vec4(da_foto, 0.), foto);
     let hr = hora(ceu.y);
     // embaixo da rua o quarto número vem negativo; o retrato da mochila, de tela pequena, segue com a luz dele
     let fundo = ceu.w < 0. && (vista::view.viewport.w >= 400. || vista::view.viewport.z > 520.);
@@ -725,7 +728,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         peso = 1.;
         brilho = smoothstep(0.80, 0.84, dot(nor, h)) * 0.16;
     } else if k == 23 { // metal: reflexo duro
-        let h = normalize(ver + vista::lights.directional_lights[0].direction_to_light.xyz);
+        let h = normalize(ver + astro);
         brilho = smoothstep(0.80, 0.84, dot(nor, h)) * 0.13 + smoothstep(0.35, 0.40, nor.y) * 0.05;
     } else if k == 24 { return vec4(c, 1. - par.fora); }
     else if k == 30 && uv.y > 2. { // fumaça do sinalizador: clara do lado do sol, rala na beirada, com manchas que passam

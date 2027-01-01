@@ -4,6 +4,7 @@
 // à do passe que vem antes, que continua com o shader dele.
 #import bevy_pbr::{
     mesh_functions,
+    mesh_bindings::mesh,
     skinning,
     forward_io::VertexOutput,
     mesh_view_bindings as vista,
@@ -42,6 +43,43 @@ fn cor_linear(c: vec3<f32>) -> vec3<f32> {
     return select(select(alto, c / 12.92, c <= vec3<f32>(0.04045)), vec3<f32>(1.), c >= vec3<f32>(1.));
 }
 
+// O muro corta o corpo (recorte.rs): o que passaria do meio dele fica no meio, escondido na grossura. Quem tem ossos traz os muros de perto
+// depois deles: na primeira coluna o rumo do muro para o corpo e a distância; na segunda o topo, a subida dele por metro e a que distância o
+// corpo está; na terceira onde o muro começa, onde acaba e em que altura do comprimento o corpo está. Só corta o que cruza o muro de verdade,
+// e não o que passa pelo lado ou por cima. Mão, arma e boné trazem o muro mais perto apertado no número da malha. Igual no toon_antes.wgsl.
+fn contido(lugar: vec3<f32>, i: u32) -> vec3<f32> {
+    var p = lugar;
+#ifdef SKINNED
+    for (var k = 0u; k < #{MUROS}u; k++) {
+#ifdef SKINS_USE_UNIFORM_BUFFERS
+        let m = skinning::joint_matrices.data[#{OSSOS}u + k];
+#else
+        let m = skinning::joint_matrices[mesh[i].current_skin_index + #{OSSOS}u + k];
+#endif
+        let s = dot(m[0].xy, p.xz) - m[0].z;
+        if s >= 0. { continue; }
+        let u = vec2(-m[0].y, m[0].x);
+        let t = dot(u, p.xz);
+        let c = mix(t, m[2].z, -s / (m[1].z - s));
+        let topo = m[1].x + m[1].y * (t - m[2].z);
+        if p.y > topo || c < m[2].x || c > m[2].y { continue; }
+        let q = m[0].xy * m[0].z + u * clamp(t, m[2].x, m[2].y);
+        // perto do topo o ponto sobe até ele: assim a pele que continua por cima do muro sai pelo topo, e não esticada pela face de lá
+        p = vec3(q.x, select(p.y, topo - 0.01, topo - p.y < 0.3), q.y);
+    }
+#else
+    let n = mesh[i].tag;
+    if n != 0u {
+        let o = mesh_functions::get_world_from_local(i)[3].xyz;
+        let a = f32((n >> 16u) & 32767u) * (6.2831853 / 32768.);
+        let r = vec2(cos(a), sin(a));
+        let s = dot(r, p.xz - o.xz) + f32(n & 65535u) / 8192. - 4.;
+        if s < 0. { p -= vec3(r.x, 0., r.y) * s; }
+    }
+#endif
+    return p;
+}
+
 #ifdef EXTRA
 // A grama perto da câmera (grama.rs): encolhe ao longe, até sumir no desenho do chão, e balança com o vento. No uv vão o alcance dela
 // (em 64 avos de metro; zero no capim dos terrenos, que não encolhe) e a altura do ponto. Igual no toon_antes.wgsl.
@@ -76,6 +114,7 @@ fn vertex(v: Ponto) -> VertexOutput {
 #endif
 
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0));
+    out.world_position = vec4(contido(out.world_position.xyz, v.instance_index), 1.);
 #ifndef EXTRA
     out.position = position_world_to_clip(out.world_position.xyz);
 
