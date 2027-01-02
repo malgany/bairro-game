@@ -1,7 +1,7 @@
 // Peças da interface. p.x diz qual: 0 painel, 1 barra, 2 retrato, 3 ícone, 4 etiqueta, 5 balas, 6 vinheta, 7 fundo do menu, 8 luneta do rifle, 9 setas de troca, 10 silhueta de um homem em pé, 11 cadeado.
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
-struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia; na vinheta: fisgada
+struct Dados { p: vec4<f32>, cor: vec4<f32>, dano: vec4<f32> } // dano, na barra: pancada agora, sendo sugada, vazia, e a estamina a mais que fica na frente; na vinheta: fisgada
 @group(0) @binding(1) var<uniform> globais: Globals;
 @group(1) @binding(0) var<uniform> d: Dados;
 @group(1) @binding(1) var foto: texture_2d<f32>;
@@ -87,6 +87,9 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         let baixo = d.p.w;
         var c = d.cor.rgb;
         c = mix(c, vec3(0.75, 0.04, 0.03), baixo);
+        // a estamina a mais do tênis de corrida, na frente da outra
+        let extra = (1. - smoothstep(d.dano.w - 0.5 / larg, d.dano.w + 0.5 / larg, xi)) * step(0.002, d.dano.w);
+        c = mix(c, vec3(0.42, 0.09, 0.90), extra);
         c *= 1. + 0.35 * baixo * sin(t * 7.);
         // sugada: listras vermelhas correm da ponta para o começo, e somem no caminho
         let listra = smoothstep(0.42, 0.58, abs(fract((q.x + inc * q.y) / (u * 0.95) + t * 1.5) - 0.5) * 2.);
@@ -103,6 +106,8 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         o = vec4(mix(o.rgb, c, cheio * dentro), o.a);
         let ponta = (1. - smoothstep(0., 2.5 / larg, abs(xi - d.p.y))) * dentro * step(0.01, d.p.y);
         o = vec4(mix(o.rgb, vec3(1., 0.97, 0.88), ponta * 0.8), o.a);
+        let ponta2 = (1. - smoothstep(0., 2.5 / larg, abs(xi - d.dano.w))) * dentro * step(0.01, d.dano.w);
+        o = vec4(mix(o.rgb, vec3(1., 0.97, 0.88), ponta2 * 0.8), o.a);
         if u > 19. {
             let gomo = abs(fract(xi * 10.) - 0.5);
             o = vec4(mix(o.rgb, preto, smoothstep(0.5 - 9. / larg, 0.5 - 4. / larg, gomo) * dentro * 0.75), o.a);
