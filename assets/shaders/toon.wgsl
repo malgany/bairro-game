@@ -28,20 +28,34 @@ fn ruido(p: vec2<f32>) -> f32 {
 }
 fn fbm(p: vec2<f32>) -> f32 { return ruido(p) * 0.5 + ruido(p * 2.1 + 7.) * 0.3 + ruido(p * 4.3 + 3.) * 0.2; }
 
-// distância até a divisa entre células de Voronoi: vira rachadura
-fn racha(p: vec2<f32>) -> f32 {
+// distância até a divisa entre células de Voronoi: vira rachadura. Só é exata abaixo de `ate`, que é até onde quem chama olha: dali
+// para cima o traço vale zero. Com isso dá para pular, sem mudar a imagem, as células longe demais para importar (eram 68 sorteios, sobram uns 20)
+fn racha(p: vec2<f32>, ate: f32) -> f32 {
     let n = floor(p); let f = fract(p);
-    var mg = vec2(0.); var mr = vec2(0.); var md = 8.;
-    for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) {
-        let g = vec2(f32(i), f32(j)); let r = g + h22(n + g) - f; let d = dot(r, r);
+    var mg = vec2(0.); var mr = h22(n) - f; var md = dot(mr, mr);
+    for (var k = 0; k < 9; k++) {
+        let g = vec2(f32(k % 3 - 1), f32(k / 3 - 1));
+        let o = max(abs(g + 0.5 - f) - 0.5, vec2(0.)); // o canto da célula mais perto daqui
+        if k == 4 || dot(o, o) >= md { continue; }
+        let r = g + h22(n + g) - f; let d = dot(r, r);
         if d < md { md = d; mr = r; mg = g; }
-    } }
+    }
+    // a divisa com um ponto a `r` daqui fica a pelo menos metade do que ele está mais longe que o primeiro
+    let longe = sqrt(md) + 2. * ate + 0.001;
     md = 8.;
-    for (var j = -2; j <= 2; j++) { for (var i = -2; i <= 2; i++) {
-        let g = mg + vec2(f32(i), f32(j)); let r = g + h22(n + g) - f; let d = r - mr;
+    for (var k = 0; k < 25; k++) {
+        let g = mg + vec2(f32(k % 5 - 2), f32(k / 5 - 2));
+        let o = max(abs(g + 0.5 - f) - 0.5, vec2(0.));
+        if k == 12 || dot(o, o) >= longe * longe { continue; }
+        let r = g + h22(n + g) - f; let d = r - mr;
         if dot(d, d) > 0.0001 { md = min(md, dot(0.5 * (mr + r), normalize(d))); }
-    } }
+    }
     return md;
+}
+// uma rachadura: o traço da divisa. De tão longe que ela não daria nem meio tom, não faz a conta
+fn fenda(p: vec2<f32>, larg: f32, px: f32) -> f32 {
+    if larg * 2.5 < px * 0.002 { return 0.; }
+    return traco(racha(p, larg + max(px, 0.004)), larg, px);
 }
 // remendo retangular por célula: x = distância da borda (negativa dentro), y = tom
 fn remendo(p: vec2<f32>, cel: vec2<f32>, sal: f32, qtd: f32) -> vec2<f32> {
@@ -76,9 +90,11 @@ fn asfalto(p0: vec2<f32>, via: f32, px: f32) -> vec3<f32> {
     // rachaduras em rede, concentradas em algumas áreas
     let torto = p + (vec2(ruido(p * 2.2), ruido(p * 2.2 + 31.)) - 0.5) * 0.55;
     let zona = smoothstep(0.44, 0.60, fbm(p * 0.33 + 3.));
-    let fina = traco(racha(torto * 1.15), 0.007, px * 1.15) * zona;
-    let miuda = traco(racha(torto * 3.1 + 9.), 0.014, px * 3.1) * smoothstep(0.58, 0.68, fbm(p * 0.5 + 17.));
-    let longa = traco(racha(torto * 0.27 + 5.), 0.0032, px * 0.27);
+    let zona2 = smoothstep(0.58, 0.68, fbm(p * 0.5 + 17.));
+    var fina = 0.; var miuda = 0.;
+    if zona > 0. { fina = fenda(torto * 1.15, 0.007, px * 1.15) * zona; }
+    if zona2 > 0. { miuda = fenda(torto * 3.1 + 9., 0.014, px * 3.1) * zona2; }
+    let longa = fenda(torto * 0.27 + 5., 0.0032, px * 0.27);
     c = mix(c, lin(0.16, 0.14, 0.14), clamp(max(max(fina, longa), max(miuda * 0.7, borda * 0.85)), 0., 1.) * 0.85);
     // buracos rasos com terra
     let bi = floor(p / 5.5); let b = h22(bi + 77.);
@@ -164,7 +180,8 @@ fn calcada(p0: vec2<f32>, via: f32, px: f32) -> vec3<f32> {
     let junta = max(traco(0.75 - g.x, 0.012, px), traco(0.75 - g.y, 0.012, px));
 #endif
     let torto = p + (vec2(ruido(p * 2.), ruido(p * 2. + 31.)) - 0.5) * 0.5;
-    let r = traco(racha(torto * 0.8), 0.006, px * 0.8) * step(0.5, fbm(p * 0.4 + 8.));
+    var r = 0.;
+    if fbm(p * 0.4 + 8.) >= 0.5 { r = fenda(torto * 0.8, 0.006, px * 0.8); }
     if q > 0.72 && via > 0.95 && via < 1.35 { // piso tátil
         c = lin(0.68, 0.30, 0.23) * (0.85 + 0.15 * step(0.2, abs(fract(via * 8.) - 0.5)));
     }
@@ -198,7 +215,7 @@ fn patio(p: vec2<f32>, px: f32) -> vec3<f32> {
     c = mix(c, lin(0.33, 0.31, 0.30), smoothstep(0.66, 0.70, fbm(p * 0.45 + 31.)) * 0.55);
     let g = (0.5 - abs(fract(p / 2.6) - 0.5)) * 2.6;
     let junta = max(traco(g.x, 0.016, px), traco(g.y, 0.016, px));
-    let r = traco(racha(p * 0.42 + (ruido(p * 1.8) - 0.5) * 0.25), 0.005, px * 0.42);
+    let r = fenda(p * 0.42 + (ruido(p * 1.8) - 0.5) * 0.25, 0.005, px * 0.42);
     c = mix(c, lin(0.25, 0.23, 0.21), max(junta * 0.7, r * 0.7));
 #ifdef EXTRA
     return mix(c, gramado(p, px, 0.), smoothstep(0.62, 0.66, fbm(p * 0.8 + 70.) + 0.10 * junta));
@@ -283,7 +300,7 @@ fn rocha(c0: vec3<f32>, p: vec3<f32>, n: vec3<f32>, px: f32) -> vec3<f32> {
     c = mix(c, c0 * vec3(1.16, 1.04, 0.86), step(0.62, fbm(q * vec2(0.8, 2.2))) * 0.6);
     let f = abs(fract(y / 0.62) - 0.5) * 0.62;
     let junta = traco(0.31 - f, 0.018, px) * step(0.40, ruido(q * 0.9 + i * 3.7));
-    let r = traco(racha(q * vec2(0.42, 0.62) + (ruido(q * 1.4) - 0.5) * 0.4), 0.013, px * 0.6);
+    let r = fenda(q * vec2(0.42, 0.62) + (ruido(q * 1.4) - 0.5) * 0.4, 0.013, px * 0.6);
     c = mix(c, c0 * 0.28, clamp(max(junta, r) * 0.85, 0., 1.));
     let musgo = smoothstep(0.55, 0.62, n.y + (fbm(p.xz * 0.9) - 0.5) * 0.5);
     return mix(c, mix(lin(0.42, 0.52, 0.24), lin(0.34, 0.44, 0.20), step(0.5, fbm(p.xz * 1.1))), musgo);
@@ -357,7 +374,7 @@ fn piso_galeria(c0: vec3<f32>, p: vec3<f32>, n: vec3<f32>, px: f32) -> vec3<f32>
     var c = c0 * (0.80 + 0.22 * step(0.5, fbm(q * 0.9)));
     c = mix(c, c0 * vec3(0.52, 0.60, 0.44), step(0.57, fbm(q * 0.7 + 11.)));
     let torto = q + (vec2(ruido(q * 2.2), ruido(q * 2.2 + 31.)) - 0.5) * 0.4;
-    c = mix(c, c * 0.25, traco(racha(torto * 0.75), 0.006, px * 0.75) * step(0.5, fbm(q * 0.4 + 3.)));
+    if fbm(q * 0.4 + 3.) >= 0.5 { c = mix(c, c * 0.25, fenda(torto * 0.75, 0.006, px * 0.75)); }
     return mix(c, c * 0.62, step(n.y, 0.7));
 }
 // as lâmpadas da galeria: a amarela, em gaiola na parede, e a claridade fria que desce pelo bueiro (o quarto número é 1)
@@ -391,7 +408,7 @@ fn efeito(e: i32, q: vec2<f32>, claro: f32, ponta: f32, beira: f32, px: f32) -> 
     let tom = 0.62 + 0.62 * claro;
     if e == 1 { // gelo: cristais facetados, trincas brancas e geada
         let i = q * 62.;
-        let r = racha(i);
+        let r = racha(i, 0.07 + px * 60.);
         let f = h21(floor(i + (vec2(ruido(i * 0.9), ruido(i * 0.9 + 19.)) - 0.5) * 1.6));
         var c = mix(lin(0.36, 0.66, 0.90), lin(0.72, 0.90, 0.98), f) * tom;
         c = mix(c, lin(0.94, 0.99, 1.), (1. - smoothstep(0.03, 0.07 + px * 60., r)) * 0.85);
@@ -762,7 +779,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let m = mutante(pede);
         c = mix(c, m.cor, peso); corpo = c; acende = m.luz * peso;
     }
+#ifndef SEM_FURO
     if alfa < 0.02 || (par.fora > 0. && dot(nor, ver) < 0.) { discard; }
+#endif
 
     // ---------- luz em faixas ----------
     let sol = astro;
@@ -771,7 +790,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // o meio-fio é baixo demais para o mapa de sombras: de longe a face dele pegava a própria sombra aos pedaços, e com o sol andando os pedaços
     // mudavam de lugar a cada quadro. O topo recebe a sombra de quem está um palmo acima, e as laterais ficam na sombra, como sempre apareceram
     let baixo = k == 12;
-    let som = shadows::fetch_directional_shadow(0u, select(in.world_position, in.world_position + vec4(0., 0.3, 0., 0.), baixo), select(nor, vec3(0., 1., 0.), baixo), vz);
+    // a face de costas para o sol já não pega luz: aí a sombra, que são até 18 leituras, não é consultada. No esgoto, nunca
+    let de_cara = smoothstep(0.02, 0.06, ndl + faixa_extra * 0.5);
+#ifdef EXTRA
+    let deitado = k == 1 || k == 25;
+#else
+    let deitado = k == 1;
+#endif
+    var som = 1.;
+    if !fundo && cor_luz.a > 0. && (baixo || deitado || (de_cara > 0. && k != 15)) { som = shadows::fetch_directional_shadow(0u, select(in.world_position, in.world_position + vec4(0., 0.3, 0., 0.), baixo), select(nor, vec3(0., 1., 0.), baixo), vz); }
     // no esgoto a luz é só a das lâmpadas, em três faixas, e uma claridade fraca em volta dele, para nunca ser breu
     if fundo {
         let s = galeria(p, nor, f32(k == 11 || k == 25)) + (faixa_extra * 0.05);
@@ -784,12 +811,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // molhado: um brilho duro da lâmpada na água
         if k == 11 { c += vec3(0.30, 0.20, 0.10) * step(0.72, fbm(p.xz * 2.2 + vista::globals.time * 0.2)) * smoothstep(0.19, 0.3, s.x); }
     }
-    var luz = smoothstep(0.02, 0.06, ndl + faixa_extra * 0.5) * smoothstep(0.35, 0.6, som);
-#ifdef EXTRA
-    if k == 1 || k == 25 { luz = smoothstep(0.35, 0.6, som); }
-#else
-    if k == 1 { luz = smoothstep(0.35, 0.6, som); }
-#endif
+    var luz = de_cara * smoothstep(0.35, 0.6, som);
+    if deitado { luz = smoothstep(0.35, 0.6, som); }
     if baixo { luz = step(0.25 * dot(face, face), face.y * face.y) * smoothstep(0.35, 0.6, som); }
     if k == 15 { luz = 0.5; }
     luz *= cor_luz.a; // some quando o sol encosta no horizonte e volta com a lua
