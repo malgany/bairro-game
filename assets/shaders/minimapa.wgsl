@@ -1,7 +1,7 @@
 // Mapa do canto (redondo) e mapa grande da tecla M (retangular).
 #import bevy_render::globals::Globals
 #import bevy_ui::ui_vertex_output::UiVertexOutput
-struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 2>,
+struct Dados { centro: vec2<f32>, giro: f32, raio: f32, tam: vec2<f32>, eu: vec2<f32>, olhar: f32, forma: f32, furtivo: vec2<f32>, ondas: array<vec4<f32>, 3>, marcas: array<vec4<f32>, 3>,
     olhos: array<vec4<f32>, 3>, zumbis: array<vec4<f32>, 12>, alcances: array<vec4<f32>, 3>, forcas: array<vec4<f32>, 3>, vistos: array<vec4<u32>, 96> }
 @group(0) @binding(1) var<uniform> globais: Globals;
 @group(1) @binding(0) var<uniform> d: Dados;
@@ -130,7 +130,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     } }
 
     // onde ele acordou (anel claro) e a saída do fim (disco verde que pulsa). O que está fora da vista fica preso na beira e dá o rumo
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < 3; i++) {
         let mk = d.marcas[i];
         if mk.z <= 0. { continue; }
         var pm = gira(mk.xy - d.centro, d.giro) / m;
@@ -141,6 +141,16 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         if i == 0 {
             cor = cobre(cor, vec3(0.01), abs(dm - 0.085) - 0.042, ep);
             cor = cobre(cor, vec3(0.93, 0.95, 0.96), abs(dm - 0.085) - 0.022, ep);
+        } else if i == 2 {
+            // a bolsa: um saco dourado de boca aberta, com a corda no pescoço e um halo que respira
+            let b = (q - pm) / esc / 1.25;
+            let saco = length((b - vec2(0., 0.035)) * vec2(1., 1.12)) - 0.088;
+            let boca = max(abs(b.x) - (0.030 - (b.y + 0.050) * 0.62), abs(b.y + 0.085) - 0.036);
+            let forma = min(saco, boca);
+            cor = mix(cor, vec3(1., 0.76, 0.16), (1. - smoothstep(0.02, 0.15, forma)) * (0.34 + 0.16 * sin(globais.time * 2.6)));
+            cor = cobre(cor, vec3(0.01), forma - 0.024, ep);
+            cor = cobre(cor, mix(vec3(1., 0.80, 0.20), vec3(0.86, 0.56, 0.06), step(0.02, b.x)), forma, ep);
+            cor = cobre(cor, vec3(0.30, 0.17, 0.02), max(abs(b.x) - 0.040, abs(b.y + 0.048) - 0.010), ep);
         } else {
             let pulso = fract(globais.time * 0.6);
             cor = mix(cor, vec3(0.36, 0.95, 0.48), (1. - smoothstep(0., ep * 2., abs(dm - 0.12 - 0.17 * pulso) - 0.012)) * (1. - pulso) * 0.85);
